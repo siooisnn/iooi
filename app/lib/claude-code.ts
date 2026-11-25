@@ -543,6 +543,9 @@ export async function runClaudeCodeChat({
       LOGNAME: user,
       LANG: "C.UTF-8",
       NO_COLOR: "1",
+      // Human-paced chats often pause longer than the API's five-minute default.
+      // Scope the longer TTL to the main conversation, not CLI helper/subagent calls.
+      CLAUDE_CODE_PROMPT_CACHE_TTL: "1h",
       ...(isolatedMcp ? { CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1" } : {}),
     };
 
