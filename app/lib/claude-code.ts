@@ -18,6 +18,7 @@ type ClaudeCodeMessage = {
 
 export type ClaudeImageBlock = {
   type: "image";
+  cache_control?: { type: "ephemeral"; ttl: "1h" };
   source: {
     type: "base64";
     media_type: "image/jpeg" | "image/png" | "image/gif" | "image/webp";
@@ -100,7 +101,7 @@ function isClaudeImageBlock(value: unknown): value is ClaudeImageBlock {
 }
 
 export function renderStreamInput(messages: ClaudeCodeMessage[], turnContext = "") {
-  const content: Array<{ type: "text"; text: string } | ClaudeImageBlock> = [];
+  const content: Array<{ type: "text"; text: string; cache_control?: { type: "ephemeral"; ttl: "1h" } } | ClaudeImageBlock> = [];
   messages.forEach((message) => {
     const label = message.role === "assistant"
       ? "【你之前的回复（历史）】"
@@ -110,6 +111,13 @@ export function renderStreamInput(messages: ClaudeCodeMessage[], turnContext = "
       content.push(...message.content.filter(isClaudeImageBlock));
     }
   });
+  // The CLI preserves an explicit input breakpoint. Cache stable history before
+  // transient state, rather than its default endpoint after that changing suffix.
+  // Clone the block: image objects can also belong to the caller's saved history.
+  const historyEnd = content.length - 1;
+  if (historyEnd >= 0) {
+    content[historyEnd] = { ...content[historyEnd], cache_control: { type: "ephemeral", ttl: "1h" } };
+  }
   // Keep every historical block unchanged when another round is appended.
   // Transient memory and current-turn instructions belong after that prefix.
   if (turnContext.trim()) content.push({ type: "text", text: turnContext });

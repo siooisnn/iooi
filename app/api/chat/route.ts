@@ -1015,7 +1015,6 @@ export async function POST(request: Request) {
   if (!skipPersist && !groupSessionId) {
     try { const prompt = stickerPrompt(readStickers()); if (prompt) system.push({ type: "text", text: prompt }); } catch {}
   }
-  let summerDynamicContext = "";
   let summerUsed = false;
   let summerNotice = "";
   let summerState: SummerState | null = null;
@@ -1050,7 +1049,9 @@ export async function POST(request: Request) {
       system.push({ type: "text", text: summerStable });
     }
     if (summerDynamic) {
-      summerDynamicContext = summerDynamic;
+      // "dynamic" means recent memory, not per-request state. It is unchanged
+      // until memories are edited/expire, and belongs before the growing history.
+      system.push({ type: "text", text: summerDynamic });
     }
   } catch {
     summerMs = Date.now() - summerStartedAt;
@@ -1116,7 +1117,6 @@ export async function POST(request: Request) {
     try { ledgerNote = await daydayOverview(); } catch { ledgerNote = "【dayday概况】账本暂时不可读，请不要声称已查询或已记账。"; }
   }
   const combinedDynamicPrompt = [
-    summerDynamicContext,
     ledgerNote,
     dynamicPrompt,
     lifeNote,

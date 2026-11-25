@@ -217,8 +217,8 @@ test("Summer failures do not block Claude replies or lose the round", async (t) 
       const data = await chat();
       assert.equal(data.cache.summer_used, true);
       assert.match(fixture.inputs[0].systemPrompt, /已读取的长期记忆/);
-      assert.doesNotMatch(fixture.inputs[0].systemPrompt, /最近的记忆/);
-      assert.match(fixture.inputs[0].turnContext, /最近的记忆/);
+      assert.match(fixture.inputs[0].systemPrompt, /最近的记忆/);
+      assert.ok(!fixture.inputs[0].turnContext.includes("最近的记忆"));
       assert.equal(fixture.inputs[0].messages.at(-1).content, "今天有点累");
       assert.ok(!data.cache.summer_calls.some((call) => /暂时/.test(call.label)));
     });
