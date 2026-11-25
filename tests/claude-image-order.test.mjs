@@ -13,7 +13,7 @@ test("an earlier image stays before the current user text in Claude input", () =
   ]).trim());
   const blocks = payload.message.content;
   assert.equal(blocks[1].type, "image");
-  assert.match(blocks[3].text, /用户本轮消息.*那下一步呢？/s);
+  assert.match(blocks[3].text, /用户消息.*那下一步呢？/s);
   assert.equal(blocks.filter((block) => block.type === "image").length, 1);
 });
 

@@ -190,7 +190,8 @@ test("Summer failures do not block Claude replies or lose the round", async (t) 
         const data = await chat();
         assert.equal(data.cache.summer_used, false);
         assert.match(data.cache.summer_calls[0].label, /本轮未读取记忆/);
-        assert.match(fixture.inputs[0].messages.at(-1).content, /不要编造长期记忆/);
+        assert.match(fixture.inputs[0].turnContext, /不要编造长期记忆/);
+        assert.equal(fixture.inputs[0].messages.at(-1).content, "今天有点累");
         const messages = fixture.store.sessions[0].messages;
         assert.ok(messages.some((msg) => msg.source === "summer_call" && /聊天继续/.test(msg.content)));
         assert.ok(messages.some((msg) => msg.role === "assistant" && msg.content === data.reply));
@@ -216,6 +217,9 @@ test("Summer failures do not block Claude replies or lose the round", async (t) 
       const data = await chat();
       assert.equal(data.cache.summer_used, true);
       assert.match(fixture.inputs[0].systemPrompt, /已读取的长期记忆/);
+      assert.doesNotMatch(fixture.inputs[0].systemPrompt, /最近的记忆/);
+      assert.match(fixture.inputs[0].turnContext, /最近的记忆/);
+      assert.equal(fixture.inputs[0].messages.at(-1).content, "今天有点累");
       assert.ok(!data.cache.summer_calls.some((call) => /暂时/.test(call.label)));
     });
     await t.test("search wording never triggers a backend Summer search", async () => {

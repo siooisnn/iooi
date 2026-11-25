@@ -50,7 +50,6 @@ type StoreMsg = { role: string; content: string; time?: string; date?: string; t
 type TextBlock = {
   type: "text";
   text: string;
-  cache_control?: { type: "ephemeral"; ttl?: "1h" };
 };
 type ImageBlock = {
   type: "image";
@@ -141,10 +140,6 @@ function collectClaudeImages(messages: ChatRequestMessage[]) {
     totalSize += size;
   }
   return { images, skipped };
-}
-
-function cacheControl(): { type: "ephemeral"; ttl?: "1h" } {
-  return process.env.LLM_CACHE_TTL === "5m" ? { type: "ephemeral" } : { type: "ephemeral", ttl: "1h" };
 }
 
 function summerBaseUrl() {
@@ -1005,21 +1000,22 @@ export async function POST(request: Request) {
   const roundStart = currentRoundStart(requestMessages);
   const { images: imageBlocks, skipped: skippedImages } = collectClaudeImages(requestMessages.slice(roundStart));
 
-  // --- System 数组里只放稳定部分,带 cache_control ---
+  // Keep stable instructions in system; transient state goes after history.
   // dynamicPrompt(summary/mood/时间/unresolved cares)每轮都变,
-  // 一旦塞进 system 会污染后面所有历史的缓存前缀。所以它走另一条路:注入到最新 user message。
+  // Put changing state after history so it does not invalidate the stable prefix.
   const system: TextBlock[] = [];
   if (systemPrompt) {
-    system.push({ type: "text", text: systemPrompt, cache_control: cacheControl() });
+    system.push({ type: "text", text: systemPrompt });
   }
   // The blog is only his in the private chat; in a group he just talks.
-  if (!skipPersist) system.push({ type: "text", text: BLOG_CHAT_BRIDGE, cache_control: cacheControl() });
-  if (!skipPersist && !groupSessionId) system.push({ type: "text", text: DAYDAY_CHAT_BRIDGE, cache_control: cacheControl() });
-  if (!skipPersist && !groupSessionId) system.push({ type: "text", text: ARTWORK_CHAT_PROMPT, cache_control: cacheControl() });
+  if (!skipPersist) system.push({ type: "text", text: BLOG_CHAT_BRIDGE });
+  if (!skipPersist && !groupSessionId) system.push({ type: "text", text: DAYDAY_CHAT_BRIDGE });
+  if (!skipPersist && !groupSessionId) system.push({ type: "text", text: ARTWORK_CHAT_PROMPT });
 
   if (!skipPersist && !groupSessionId) {
-    try { const prompt = stickerPrompt(readStickers()); if (prompt) system.push({ type: "text", text: prompt, cache_control: cacheControl() }); } catch {}
+    try { const prompt = stickerPrompt(readStickers()); if (prompt) system.push({ type: "text", text: prompt }); } catch {}
   }
+  let summerDynamicContext = "";
   let summerUsed = false;
   let summerNotice = "";
   let summerState: SummerState | null = null;
@@ -1051,10 +1047,10 @@ export async function POST(request: Request) {
     const summerDynamic = String(summerWake.dynamic || "").trim();
     summerUsed = Boolean(summerStable || summerDynamic);
     if (summerStable) {
-      system.push({ type: "text", text: summerStable, cache_control: cacheControl() });
+      system.push({ type: "text", text: summerStable });
     }
     if (summerDynamic) {
-      system.push({ type: "text", text: summerDynamic, cache_control: cacheControl() });
+      summerDynamicContext = summerDynamic;
     }
   } catch {
     summerMs = Date.now() - summerStartedAt;
@@ -1120,6 +1116,7 @@ export async function POST(request: Request) {
     try { ledgerNote = await daydayOverview(); } catch { ledgerNote = "【dayday概况】账本暂时不可读，请不要声称已查询或已记账。"; }
   }
   const combinedDynamicPrompt = [
+    summerDynamicContext,
     ledgerNote,
     dynamicPrompt,
     lifeNote,
@@ -1167,34 +1164,15 @@ export async function POST(request: Request) {
     };
   });
 
-  // --- 把 dynamicPrompt 注入到最新一条 user message 里,作为本轮临时上下文 ---
-  // 关键点:只改 anthropicMessages 里待发的拷贝,不改 userMsg(后者用于 persistRound 落地,
-  // 必须是宝宝的原话,不能把 summary/memory 这堆东西写进 store.json 污染聊天记录)。
-  if (combinedDynamicPrompt && anthropicMessages.length > 0) {
-    const dynamicContext = `【后台上下文，不是用户刚刚发来的消息】
+  // Transient state is a separate suffix, never embedded in saved/history messages.
+  const turnContext = combinedDynamicPrompt
+    ? `【后台上下文，不是用户刚刚发来的消息】
 以下内容来自系统保存的摘要、记忆、日记或状态，只用于帮助你理解她。
 不要在回复里说“你发来一大包记忆”、不要说她刚刚发来了这些资料、不要主动提到后台上下文的存在。
 如果要使用这些信息，只能自然地融进回应里。
-
 ${combinedDynamicPrompt}
-【/后台上下文】
-
-【用户刚刚发来的消息】
-`;
-    const last = anthropicMessages[anthropicMessages.length - 1];
-    if (last.role === "user") {
-      if (typeof last.content === "string") {
-        last.content = `${dynamicContext}${last.content}`;
-      } else if (Array.isArray(last.content)) {
-        const textBlock = last.content.find((block): block is TextBlock => block.type === "text");
-        if (textBlock) {
-          textBlock.text = `${dynamicContext}${textBlock.text}`;
-        } else {
-          last.content.push({ type: "text", text: dynamicContext });
-        }
-      }
-    }
-  }
+【/后台上下文】`
+    : "";
 
   // Her blog photos ride on her newest message, ahead of its text, like any photo she sends.
   if (blogImages.length && anthropicMessages.length > 0) {
@@ -1208,23 +1186,8 @@ ${combinedDynamicPrompt}
 
   if (nudgeEnabled) system.push({ type: "text", text: NUDGE_PROMPT });
 
-  // --- Add cache_control to the last message before the new user message ---
-  // This caches the conversation history prefix so only the new message is uncached
-  if (anthropicMessages.length >= 2) {
-    const idx = anthropicMessages.length - 2;
-    const msg = anthropicMessages[idx];
-    if (typeof msg.content === "string") {
-      anthropicMessages[idx] = {
-        ...msg,
-        content: [
-          { type: "text", text: msg.content, cache_control: cacheControl() },
-        ],
-      };
-    } else if (Array.isArray(msg.content)) {
-      const lastBlock = msg.content[msg.content.length - 1];
-      if (lastBlock?.type === "text") lastBlock.cache_control = cacheControl();
-    }
-  }
+  // Claude Code owns provider cache breakpoints and TTL. App-level markers
+  // are not forwarded through its CLI input; do not imply they configure it.
 
   const executeChat = async (
     onTextDelta?: (text: string) => void,
@@ -1243,6 +1206,7 @@ ${combinedDynamicPrompt}
       const data = await runClaudeCodeChat({
         systemPrompt: system.map((block) => block.text).join("\n\n"),
         messages: anthropicMessages,
+        turnContext,
         modelId: requestedModel,
         reasoningEffort: thinking ? reasoningEffort : "low",
         webSearch: Boolean(webSearch),
@@ -1359,6 +1323,8 @@ ${combinedDynamicPrompt}
         proposal_ms: proposalMs,
         reply_persist_ms: replyPersistMs,
         input_tokens: totalInputTokens,
+        cache_read_tokens: cacheRead,
+        cache_write_tokens: cacheWrite,
         output_tokens: usage.output_tokens,
       });
       return {
