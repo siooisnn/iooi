@@ -13,3 +13,11 @@ Use the streamlined controlled release workflow for future iooi changes:
 - Do not run `claude-release check` immediately before `deploy`, since it would build the same release again.
 - Keep approval, clean-commit checks, source hashes, backups, rollback and online health checks. Only PM2 `iooi` is restarted.
 - GitHub push requires its own user authorization. When authorized, use the controlled push worker and verify the remote SHA.
+
+# Current server (2026-11-28)
+
+- Read [SERVER.md](SERVER.md) for current SSH, paths, backups and migration scope.
+- Production is AWS Lightsail Tokyo at `54.92.114.65`; Windows SSH alias `iooi-aws` uses `ubuntu` on port `2222`.
+- The former Vultr instance was destroyed. Do not connect to its released IP or revive legacy desktop deployment scripts.
+- Editable source is under `/home/claude-iooi/workspaces/`; production paths remain `/var/www/iooi` and `/opt/summer`.
+- iooiblog is outside the maintained migration scope. Historical progress notes do not authorize deployment or GitHub push.

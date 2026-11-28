@@ -6,20 +6,25 @@
 - “季”和 g 同音，也有四季、长久陪伴的意思。
 - 用户不熟代码和部署细节，沟通时要直接说人话：改了什么、会影响哪里、下一步怎么做。
 
-## 项目位置
+## 当前服务器与项目位置（2026-11-28）
 
-- 桌面原项目：`C:\Users\86158\Desktop\iooi`
-- Codex 工作区副本：`C:\Users\86158\Documents\Codex\2026-06-18\new-chat\iooi`
-- 优先改桌面原项目。改完后同步到工作区副本，避免后续读到旧版本。
+- 最新维护入口见 [SERVER.md](SERVER.md)，发布约束见 [AGENTS.md](AGENTS.md)。
+- 桌面 iooi：`C:\Users\86158\Desktop\iooi`；服务器源码：`/home/claude-iooi/workspaces/iooi`。
+- 主 Summer 源码：`/home/claude-iooi/workspaces/summer`；线上仍为 `/opt/summer`。
+- Windows 连接：`ssh iooi-aws`（AWS `54.92.114.65`，`ubuntu`，端口 `2222`）。
+- 旧 2026-06 Codex 副本为历史快照，不再自动同步；修改前核对桌面、服务器和远端版本。
 
 ## 部署方式
 
-- 桌面入口脚本：`C:\Users\86158\Desktop\start-deploy-iooi.cmd`
-- 实际部署脚本：`C:\Users\86158\Desktop\deploy-iooi.cmd`
-- 双击运行后，看到 `password:` 时粘贴服务器密码并回车，通常需要输入两次。
-- 部署脚本会先备份服务器上的 `data/store.json` 到 `data/backups/`，不要手动覆盖服务器数据文件。
+- 使用 `/usr/local/sbin/iooi-release-request` 受控入口；桌面三份旧部署入口已停用。
+- 测试、lint、TypeScript 在准备阶段运行；生产构建仅在隔离发布目录运行一次。
+- 保留用户授权、提交与干净工作区、审批、源码摘要、备份、回退和在线健康检查。
+- iooi 发布只重启 PM2 `iooi`。GitHub push 单独授权，不在说明维护时自动发布或推送。
+- 数据、上传附件、环境文件、密钥不能随源码包覆盖。
 
-## 当前状态
+以下界面与开发记录来自 2026-06，仅供历史参考，不表示当前待办或发布授权。
+
+## 历史开发状态
 
 - Next.js 项目。`app/page.tsx` 已拆分，只保留 `Home`（页面切换、全局状态、底部导航）：
   - 各页面视图在 `app/components/`：`ChatView`、`ChatListView`、`HomeView`、`FragmentsView`、`SummerPageView`、`SettingsView`、`NavIcons`、`ChatContent`
@@ -34,7 +39,7 @@
 - 缓存命中面板可显示：状态、上下文条数、用户轮数、记忆数、摘要、读取缓存、写入缓存、估算命中率。
 - 上下文调试面板可显示：当前会话条数、用户轮数、摘要字数、长期记忆数、上轮实际发送情况。
 
-## 今天已完成
+## 历史已完成
 
 - 修复 `page.tsx` 清理旧残留后暴露的一批语法/乱码问题，`npm.cmd run build` 已通过。
 - 修复设置页缓存命中、上下文调试组件的中文显示。
@@ -45,7 +50,7 @@
 - 修复聊天消息里 heartbeat 图标乱码。
 - 桌面项目已同步到工作区副本。
 
-## 已验证
+## 历史构建记录（不作为当前发布操作）
 
 本地构建命令：
 
@@ -60,7 +65,7 @@ Next.js 会提示 `middleware` 文件约定未来建议换成 `proxy`，这是�
 ## 下一步计划
 
 1. `ChatView`（约 1200 行）仍然偏大，以后可以再按输入框、消息列表、开发模式面板细拆。
-2. 继续清理历史乱码和被注释吞掉的旧片段，清一段 build 一次。
+2. 如需继续清理历史乱码，先核对线上现状，使用有针对性的验证；当前构建规则见 AGENTS.md。
 3. 观察 cached：Sonnet 稳定后，可以试 Opus，对比回复质感、延迟和缓存表现。
 4. 后续可把缓存/上下文调试整理成更适合手机看的小折叠面板。
 5. 继续保护服务器上的 `data/store.json`，部署包不要覆盖它。
@@ -69,4 +74,4 @@ Next.js 会提示 `middleware` 文件约定未来建议换成 `proxy`，这是�
 
 - 不要直接删除或覆盖服务器 `data/store.json`。
 - 不要为了“变干净”一次性重构聊天、同步、记忆、缓存主逻辑。
-- 如果以后只改了工作区副本，记得同步回桌面原项目再部署。
+- 开始工作前核对桌面和服务器源码基线，按本次任务范围同步；不要把旧副本覆盖到新版本。

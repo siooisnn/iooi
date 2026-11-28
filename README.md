@@ -1,3 +1,5 @@
+[当前服务器与发布维护说明：SERVER.md](SERVER.md)（2026-11-28 已迁至 AWS Lightsail）。
+
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
 ## Getting Started
@@ -29,11 +31,11 @@ To learn more about Next.js, take a look at the following resources:
 
 You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
 
-## Deploy on Vercel
+## Production deployment
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Production runs on AWS Lightsail. Follow [AGENTS.md](AGENTS.md) and
+[SERVER.md](SERVER.md) for the controlled release workflow, current connection,
+data paths and recovery notes. Deployment and GitHub push require separate authorization.
 
 ## susu’s phone
 
